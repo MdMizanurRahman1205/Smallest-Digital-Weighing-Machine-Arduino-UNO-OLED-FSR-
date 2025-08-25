@@ -1,0 +1,90 @@
+/* Build the smallest DIY weighing machine at home using Arduino UNO, OLED display, Force Resistor Sensor (FSR), and a 47k resistor.
+This simple electronics project shows how to measure weight digitally on an OLED screen in grams.
+Design & Developed By: MD MIZANUR RAHMAN
+*/
+
+
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
+
+int force_sensor = A0;
+int led = 11;
+
+// Calibration points (replace raw values with what YOU measure!)
+int calibRaw[]     = {1010, 800, 600,200,50};   // sensor readings
+float calibWeight[] = {0, 44, 250,1000,3000};      // corresponding weights in grams
+int numPoints = 5;
+
+// Function to get weight from raw value
+float getWeight(int raw) {
+  if (raw >= calibRaw[0]) return calibWeight[0];            // below first point
+  if (raw <= calibRaw[numPoints - 1]) return calibWeight[numPoints - 1]; // above last point
+
+  // Find range
+  for (int i = 0; i < numPoints - 1; i++) {
+    if (raw <= calibRaw[i] && raw >= calibRaw[i + 1]) {
+      // Linear interpolation
+      float m = (calibWeight[i + 1] - calibWeight[i]) / (calibRaw[i + 1] - calibRaw[i]);
+      float c = calibWeight[i] - m * calibRaw[i];
+      return m * raw + c;
+    }
+  }
+  return 0;
+}
+
+void setup() {
+  pinMode(led, OUTPUT);
+  Serial.begin(9600);
+
+  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) { 
+    Serial.println(F("SSD1306 allocation failed"));
+    for (;;);
+  }
+
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+  display.setCursor(0,0);
+  display.println("Force Sensor Ready!");
+  display.display();
+  delay(2000);
+}
+
+void loop() {
+  int data = analogRead(force_sensor);
+
+  // LED brightness from sensor
+  int brightness = map(data, 0, 1023, 255, 0);
+  analogWrite(led, brightness);
+
+  // Get calibrated weight
+  float weight = getWeight(data);
+  if (weight < 0) weight = 0;
+
+  // Debug
+  Serial.print("Raw: ");
+  Serial.print(data);
+  Serial.print("  Weight: ");
+  Serial.println(weight);
+
+  // Display
+  display.clearDisplay();
+  display.setCursor(0,0);
+  display.setTextSize(1);
+  display.println("Force Sensor Value:");
+  display.setTextSize(1);
+  display.setCursor(0,20);
+  display.println(data);
+  display.setCursor(0,40);
+  display.setTextSize(2);
+  display.print(weight);
+  display.println(" g");
+  display.display();
+
+  delay(200);
+}
